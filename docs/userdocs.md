@@ -58,6 +58,7 @@ Ollama server.
 | API key | Yes | Sent as `Authorization: Bearer <key>`. If your server does not check keys (for example a local Ollama), enter any value. |
 | Organization ID | No | Sent in the `OpenAI-Organization` header. Leave empty if your service does not use it. |
 | Allow plugins to override the system instruction | No | Off by default. See [System instruction override](#system-instruction-override). |
+| Allow plugins to override the model | No | Off by default. See [Model override](#model-override). |
 | Models | No | JSON list describing models, for display names, settings, defaults and image models. The AI model dropdowns already offer the models the server lists. See [Model lists](#model-lists). |
 | Load models from file | No | Puts the content of a JSON file into **Models**. The file is not stored. |
 
@@ -86,7 +87,7 @@ After the instance is created, open its settings and use the **Settings** link n
 
 | Setting | Description |
 |---------|-------------|
-| AI model | Pick a model the server lists, or **Custom**. No model names are built into the plugin, as the models a service offers change over time. See [Where the model list comes from](#where-the-model-list-comes-from). |
+| AI model | Pick a model the server lists, or **Custom**. No model names are built into the plugin, as the models a service offers change over time. See [Where the model list comes from](#where-the-model-list-comes-from). Plugins can choose a different model if the instance allows it (see [Model override](#model-override)). |
 | Custom model name | Shown when **Custom** is chosen. Enter the model name exactly as the service expects it, for example `llama3.1:8b` or `meta-llama/Llama-3.1-8B-Instruct`. |
 | API endpoint | Optional. A full URL for this action only. If empty, `/chat/completions` is added to the provider API endpoint. |
 | System instruction | Sent to the model as a `system` message before the user prompt. If empty, no system message is sent. Changing it is not recommended unless needed. Plugins can replace it if the instance allows it (see [System instruction override](#system-instruction-override)). |
@@ -283,6 +284,49 @@ $response = \core\di::get(\core_ai\manager::class)->process_action($action);
 - The override is held against the action object, so it ends when that object is destroyed.
 - Only the text actions (generate, summarise, explain) use system instructions.
 
+## Model override
+
+Core Moodle sends each action to one model, the one in the action settings. Some plugins need a
+different model for some requests. For example, a plugin could send student text to a classifier model
+such as `granite3-guardian` to check for prompt injection, and the answer itself to a grading model,
+both on the same Ollama server. By default the model in the action settings is always used.
+
+If **Allow plugins to override the model** is on for an instance, a plugin can choose the model for its
+own requests. Other requests are not affected.
+
+Before turning this on:
+
+- The server must have every model a plugin asks for. For Ollama, pull it first, for example
+  `ollama pull granite3-guardian:2b`. If the model is missing the request fails with a model not found error.
+- Costs can differ from the model in the action settings. On a paid service, a plugin could choose a more
+  expensive model.
+- The **Settings** and **Extra parameters** of the action are still sent, whatever model is used.
+
+### For developers
+
+Set the override on the action object before passing it to the AI manager. It can be combined with the
+system instruction override:
+
+```php
+$action = new \core_ai\aiactions\generate_text(
+    contextid: $contextid,
+    userid: $USER->id,
+    prompttext: $studenttext,
+);
+if (class_exists(\aiprovider_genericopenai\model_override::class)) {
+    \aiprovider_genericopenai\model_override::set_for_action($action, 'granite3-guardian:2b');
+    \aiprovider_genericopenai\system_instruction::set_for_action($action, 'jailbreak');
+}
+$response = \core\di::get(\core_ai\manager::class)->process_action($action);
+```
+
+- Use the model name exactly as the server expects it. Spaces at either end are removed.
+- An empty string removes an override set earlier.
+- The override is ignored unless the instance allows it. The model and system instruction overrides are
+  allowed separately.
+- The override is held against the action object, so it ends when that object is destroyed.
+- All actions, including generate image, use the override.
+
 ## Troubleshooting
 
 Start with **Test connection and get models** (see [Testing the connection](#testing-the-connection)). It reports most of
@@ -294,7 +338,7 @@ the problems below.
 | Connection errors | The Moodle server can reach the endpoint. The host and port are not blocked in HTTP security settings. |
 | HTTP 404 | The API endpoint usually needs to end in `/v1`. Check any per-action endpoint is a full URL. |
 | HTTP 401 / 403 | The API key, and the Organization ID if used. |
-| Model not found | For custom models, the name must match the service exactly (for Ollama, see `ollama list`). |
+| Model not found | For custom models, the name must match the service exactly (for Ollama, see `ollama list`). If **Allow plugins to override the model** is on, a plugin may be asking for a model the server does not have. |
 | Unknown parameter errors | Remove settings or extra parameters the service does not support. |
 | "The API response did not contain any image data." | The image endpoint returned no `b64_json` or `url`. Check the model supports image generation. |
 

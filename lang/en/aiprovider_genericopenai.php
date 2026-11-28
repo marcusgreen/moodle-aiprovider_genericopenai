@@ -52,6 +52,8 @@ $string['action:summarise_text:systeminstruction_help'] = 'This instruction is s
 If <strong>Allow plugins to override the system instruction</strong> is enabled in the provider instance settings, plugins such as the AI Text question type can replace this instruction, or send none, for their own requests.';
 $string['allowinstructionoverride'] = 'Allow plugins to override the system instruction';
 $string['allowinstructionoverride_help'] = 'If enabled, plugins such as the AI Text question type can replace the system instruction set for an action with their own, or send none. The instruction is replaced only for that plugin\'s requests.';
+$string['allowmodeloverride'] = 'Allow plugins to override the model';
+$string['allowmodeloverride_help'] = 'If enabled, plugins such as the AI Text question type can choose a different model from the one set for an action, for example to send a check to a classifier model on the same server. The model is replaced only for that plugin\'s requests. The server must have the model available, and its cost may differ from the model set for the action.';
 $string['apiendpoint'] = 'API endpoint';
 $string['apiendpoint_help'] = 'The base URL of the OpenAI compatible API, for example https://api.openai.com/v1 or http://localhost:11434/v1. Actions append their own path, such as /chat/completions, unless the action has its own endpoint set. A full URL ending in /chat/completions, /images/generations or /models is reduced to its base.';
 $string['apikey'] = 'API key';

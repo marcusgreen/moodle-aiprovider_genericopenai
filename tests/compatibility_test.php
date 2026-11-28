@@ -39,7 +39,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(\aiprovider_genericopenai\process_generate_image::class)]
 #[CoversClass(\aiprovider_genericopenai\provider::class)]
 final class compatibility_test extends \advanced_testcase {
-
     use testcase_helper_trait;
 
     #[\Override]

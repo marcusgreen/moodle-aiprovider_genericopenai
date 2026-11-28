@@ -27,7 +27,6 @@ use core_ai\hook\after_ai_provider_form_hook;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_listener {
-
     /**
      * Hook listener for the Open AI instance setup form.
      *
@@ -80,6 +79,15 @@ class hook_listener {
         );
         $mform->setDefault('allowinstructionoverride', 0);
         $mform->addHelpButton('allowinstructionoverride', 'allowinstructionoverride', 'aiprovider_genericopenai');
+
+        // Setting to allow plugins to replace the action model.
+        $mform->addElement(
+            'advcheckbox',
+            'allowmodeloverride',
+            get_string('allowmodeloverride', 'aiprovider_genericopenai'),
+        );
+        $mform->setDefault('allowmodeloverride', 0);
+        $mform->addHelpButton('allowmodeloverride', 'allowmodeloverride', 'aiprovider_genericopenai');
 
         // The hook does not pass the instance, so take the id from the request as /ai/configure.php does.
         $providerid = optional_param('id', 0, PARAM_INT);

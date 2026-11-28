@@ -31,7 +31,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(\aiprovider_genericopenai\system_instruction::class)]
 #[CoversClass(\aiprovider_genericopenai\process_generate_text::class)]
 final class system_instruction_test extends \advanced_testcase {
-
     /**
      * Create a provider instance.
      *

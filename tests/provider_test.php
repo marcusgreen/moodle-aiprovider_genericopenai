@@ -29,7 +29,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 #[CoversClass(\aiprovider_genericopenai\provider::class)]
 final class provider_test extends \advanced_testcase {
-
     /** @var \core_ai\manager */
     private $manager;
 
