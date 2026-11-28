@@ -36,7 +36,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\aiprovider_genericopenai\process_generate_text::class)]
 #[CoversClass(\aiprovider_genericopenai\abstract_processor::class)]
 final class process_generate_text_test extends \advanced_testcase {
-
     use testcase_helper_trait;
 
     /** @var string A successful response in JSON format. */
@@ -58,7 +57,9 @@ final class process_generate_text_test extends \advanced_testcase {
         parent::setUp();
         $this->resetAfterTest();
         // Load a response body from a file.
-        $this->responsebodyjson = file_get_contents(self::get_fixture_path('aiprovider_genericopenai', 'text_request_success.json'));
+        $this->responsebodyjson = file_get_contents(
+            self::get_fixture_path('aiprovider_genericopenai', 'text_request_success.json')
+        );
         $this->manager = \core\di::get(\core_ai\manager::class);
         $this->provider = $this->create_provider(
             actionclass: \core_ai\aiactions\generate_text::class,
