@@ -63,6 +63,11 @@ abstract class abstract_processor extends process_base {
      * @return string
      */
     protected function get_model(): string {
+        // A plugin may replace the admin model for this action, if the provider instance allows it.
+        $override = model_override::get_for_action($this->action);
+        if ($override !== null && model_override::is_override_allowed($this->provider)) {
+            return $override;
+        }
         return $this->provider->actionconfig[$this->action::class]['settings']['model'];
     }
 
