@@ -143,8 +143,7 @@ abstract class abstract_processor extends process_base {
                 RequestOptions::HTTP_ERRORS => false,
             ]);
         } catch (GuzzleException $e) {
-            // Handle any exceptions. Connection failures have no HTTP status code.
-            return factory::create($e->getCode() ?: 500, $e->getMessage())->get_error_details();
+            return $this->handle_request_exception($e, 'error:connection');
         }
 
         // Double-check the response codes, in case of a non 200 that didn't throw an error.
@@ -173,5 +172,25 @@ abstract class abstract_processor extends process_base {
         debugging("aiprovider_genericopenai: HTTP {$status} from {$this->get_endpoint()}: {$errormessage}", DEBUG_DEVELOPER);
 
         return factory::create($status, $errormessage)->get_error_details();
+    }
+
+    /**
+     * Handle an exception thrown while sending a request.
+     *
+     * The exception message names the URL, which may reveal internal hosts, so it is only shown to developers.
+     * The user sees a general message.
+     *
+     * @param GuzzleException $e The exception.
+     * @param string $identifier The language string of the message the user sees.
+     * @return array The error response.
+     */
+    protected function handle_request_exception(GuzzleException $e, string $identifier): array {
+        debugging("aiprovider_genericopenai: {$e->getMessage()}", DEBUG_DEVELOPER);
+
+        // Connection failures have no HTTP status code.
+        return factory::create(
+            $e->getCode() ?: 500,
+            get_string($identifier, 'aiprovider_genericopenai'),
+        )->get_error_details();
     }
 }

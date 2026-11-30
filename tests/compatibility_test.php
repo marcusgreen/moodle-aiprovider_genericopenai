@@ -161,7 +161,10 @@ final class compatibility_test extends \advanced_testcase {
      */
     public function test_query_ai_api_connection_failure(): void {
         ['mock' => $mock] = $this->get_mocked_http_client();
-        $mock->append(new ConnectException('Connection refused', new Request('POST', 'http://localhost')));
+        $mock->append(new ConnectException(
+            'Connection refused for http://ollama.internal:11434/v1/chat/completions',
+            new Request('POST', 'http://ollama.internal:11434/v1/chat/completions'),
+        ));
 
         $processor = $this->create_text_processor();
         $method = new \ReflectionMethod($processor, 'query_ai_api');
@@ -169,7 +172,13 @@ final class compatibility_test extends \advanced_testcase {
 
         $this->assertFalse($result['success']);
         $this->assertEquals(500, $result['errorcode']);
-        $this->assertStringContainsString('Connection refused', $result['errormessage']);
+        // The exception names the internal host, so only developers see it.
+        $this->assertEquals(get_string('error:connection', 'aiprovider_genericopenai'), $result['errormessage']);
+        $this->assertStringNotContainsString('ollama.internal', $result['errormessage']);
+        $this->assertDebuggingCalled(
+            'aiprovider_genericopenai: Connection refused for http://ollama.internal:11434/v1/chat/completions',
+            DEBUG_DEVELOPER,
+        );
     }
 
     /**
@@ -237,6 +246,10 @@ final class compatibility_test extends \advanced_testcase {
 
         $this->assertFalse($result['success']);
         $this->assertEquals(403, $result['errorcode']);
+        // The exception names the image host, so only developers see it.
+        $this->assertEquals(get_string('error:imagedownload', 'aiprovider_genericopenai'), $result['errormessage']);
+        $this->assertStringNotContainsString('images.example.com', $result['errormessage']);
+        $this->assertDebuggingCalled();
     }
 
     /**
