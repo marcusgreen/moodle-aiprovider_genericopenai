@@ -49,7 +49,7 @@ class process_generate_image extends abstract_processor {
                 );
             } catch (GuzzleException $e) {
                 // The image URL in the response could not be downloaded.
-                return factory::create($e->getCode() ?: 500, $e->getMessage())->get_error_details();
+                return $this->handle_request_exception($e, 'error:imagedownload');
             }
             // Add the file to the response, so the calling placement can do whatever they want with it.
             $response['draftfile'] = $fileobj;
