@@ -35,11 +35,15 @@ final class model_override_test extends \advanced_testcase {
      * Create a provider instance.
      *
      * @param bool $allowoverride Whether the instance allows the override.
+     * @param string[] $servermodels The models the API server is taken to list.
      * @return \core_ai\provider
      */
-    private function create_provider(bool $allowoverride): \core_ai\provider {
+    private function create_provider(
+        bool $allowoverride,
+        array $servermodels = ['llama3.1', 'granite3-guardian:2b', 'granite3-guardian:8b'],
+    ): \core_ai\provider {
         $manager = \core\di::get(\core_ai\manager::class);
-        return $manager->create_provider_instance(
+        $provider = $manager->create_provider_instance(
             classname: '\aiprovider_genericopenai\provider',
             name: 'dummy',
             config: [
@@ -57,6 +61,9 @@ final class model_override_test extends \advanced_testcase {
                 ],
             ],
         );
+        // Remember the server models, so the override check does not ask the server.
+        model_registry::set_server_models($provider, $servermodels);
+        return $provider;
     }
 
     /**
@@ -173,5 +180,70 @@ final class model_override_test extends \advanced_testcase {
 
         $this->assertEquals('granite3-guardian:2b', $body->model);
         $this->assertEquals('jailbreak', $body->messages[0]->content);
+    }
+
+    /**
+     * Test an override for a model the provider instance does not offer is ignored.
+     */
+    public function test_model_not_offered_is_ignored(): void {
+        $this->resetAfterTest();
+        $provider = $this->create_provider(true);
+        $action = $this->create_action();
+        model_override::set_for_action($action, 'no-such-model');
+
+        $this->assertEquals('llama3.1', $this->get_request_model($provider, $action));
+        $this->assertDebuggingCalled(
+            'aiprovider_genericopenai: the model override no-such-model is not offered by this provider instance, '
+                . 'so llama3.1 has been used.'
+        );
+    }
+
+    /**
+     * Test a model in the models setting can be used, even if the server does not list it.
+     */
+    public function test_configured_model_is_offered(): void {
+        $this->resetAfterTest();
+        $provider = $this->create_provider(true);
+        $provider = \core\di::get(\core_ai\manager::class)->update_provider_instance(
+            $provider,
+            config: $provider->config + ['models' => json_encode([['name' => 'my-fine-tune', 'type' => 'text']])],
+        );
+        $action = $this->create_action();
+        model_override::set_for_action($action, 'my-fine-tune');
+
+        $this->assertEquals('my-fine-tune', $this->get_request_model($provider, $action));
+    }
+
+    /**
+     * Test any override is used when the provider instance offers no models to check it against.
+     */
+    public function test_override_used_when_no_models_known(): void {
+        $this->resetAfterTest();
+        $provider = $this->create_provider(true, []);
+        $action = $this->create_action();
+        model_override::set_for_action($action, 'granite3-guardian:2b');
+
+        $this->assertEquals('granite3-guardian:2b', $this->get_request_model($provider, $action));
+    }
+
+    /**
+     * Test the models offered are checked by type, so an image model cannot be used for text.
+     */
+    public function test_is_model_offered_checks_type(): void {
+        $this->resetAfterTest();
+        $provider = $this->create_provider(true);
+        $provider = \core\di::get(\core_ai\manager::class)->update_provider_instance(
+            $provider,
+            config: $provider->config + ['models' => json_encode([[
+                'name' => 'flux',
+                'type' => 'image',
+                'sizes' => ['square' => '1024x1024', 'landscape' => '1792x1024', 'portrait' => '1024x1792'],
+                'quality' => ['standard' => 'standard', 'hd' => 'hd'],
+            ]])],
+        );
+
+        $this->assertTrue(model_override::is_model_offered($provider, 'flux', aimodel\openai_base::MODEL_TYPE_IMAGE));
+        $this->assertFalse(model_override::is_model_offered($provider, 'flux', aimodel\openai_base::MODEL_TYPE_TEXT));
+        $this->assertTrue(model_override::is_model_offered($provider, 'llama3.1', aimodel\openai_base::MODEL_TYPE_TEXT));
     }
 }

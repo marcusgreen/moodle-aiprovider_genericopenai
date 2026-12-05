@@ -16,6 +16,7 @@
 
 namespace aiprovider_genericopenai;
 
+use aiprovider_genericopenai\aimodel\openai_base;
 use core\http_client;
 use core_ai\error\factory;
 use core_ai\process_base;
@@ -63,12 +64,27 @@ abstract class abstract_processor extends process_base {
      * @return string
      */
     protected function get_model(): string {
+        $model = $this->provider->actionconfig[$this->action::class]['settings']['model'];
         // A plugin may replace the admin model for this action, if the provider instance allows it.
         $override = model_override::get_for_action($this->action);
-        if ($override !== null && model_override::is_override_allowed($this->provider)) {
-            return $override;
+        if ($override === null || !model_override::is_override_allowed($this->provider)) {
+            return $model;
         }
-        return $this->provider->actionconfig[$this->action::class]['settings']['model'];
+        if (!model_override::is_model_offered($this->provider, $override, $this->get_model_type())) {
+            debugging("aiprovider_genericopenai: the model override {$override} is not offered by this provider instance, "
+                . "so {$model} has been used.", DEBUG_DEVELOPER);
+            return $model;
+        }
+        return $override;
+    }
+
+    /**
+     * Get the type of model the action uses.
+     *
+     * @return int openai_base::MODEL_TYPE_TEXT or openai_base::MODEL_TYPE_IMAGE.
+     */
+    protected function get_model_type(): int {
+        return openai_base::MODEL_TYPE_TEXT;
     }
 
     /**
