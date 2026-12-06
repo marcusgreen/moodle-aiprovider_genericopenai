@@ -62,9 +62,12 @@ final class refresh_server_models_test extends \advanced_testcase {
         $off = $this->create_test_provider('off', false);
         model_registry::set_server_models($down, ['old-model']);
 
-        $mock->append(new Response(200, [], '{"data": [{"id": "new-model"}]}'));
-        $mock->append(new Response(503, [], ''));
-        $this->expectOutputRegex('/up: .*\ndown: .*503/s');
+        // Answer by host, as the order the instances are asked in depends on the database.
+        $respond = fn($request) => $request->getUri()->getHost() === 'up.example.com'
+            ? new Response(200, [], '{"data": [{"id": "new-model"}]}')
+            : new Response(503, [], '');
+        $mock->append($respond, $respond);
+        $this->expectOutputRegex('/^(?=.*^up: )(?=.*^down: .*503)/ms');
         (new refresh_server_models())->execute();
 
         // The disabled instance is not asked.

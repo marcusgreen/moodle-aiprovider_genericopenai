@@ -294,10 +294,17 @@ both on the same Ollama server. By default the model in the action settings is a
 If **Allow plugins to override the model** is on for an instance, a plugin can choose the model for its
 own requests. Other requests are not affected.
 
+A plugin can only choose a model the instance offers. Those are the models in the **Models** setting
+of the instance and the models its server lists (see [Where the model list comes from](#where-the-model-list-comes-from)).
+If a plugin asks for any other model, the model in the action settings is used instead. With developer
+debugging on, a debugging message names both models. If the instance offers no models at all, for example
+because the server cannot list them, any model a plugin asks for is used.
+
 Before turning this on:
 
 - The server must have every model a plugin asks for. For Ollama, pull it first, for example
-  `ollama pull granite3-guardian:2b`. If the model is missing the request fails with a model not found error.
+  `ollama pull granite3-guardian:2b`, then use **Test connection and get models** so the instance knows about it.
+  Until the server list is refreshed, the model in the action settings is used.
 - Costs can differ from the model in the action settings. On a paid service, a plugin could choose a more
   expensive model.
 - The **Settings** and **Extra parameters** of the action are still sent, whatever model is used.
@@ -321,6 +328,7 @@ $response = \core\di::get(\core_ai\manager::class)->process_action($action);
 ```
 
 - Use the model name exactly as the server expects it. Spaces at either end are removed.
+- A model the instance does not offer is ignored, and the model in the action settings is used.
 - An empty string removes an override set earlier.
 - The override is ignored unless the instance allows it. The model and system instruction overrides are
   allowed separately.
@@ -338,7 +346,7 @@ the problems below.
 | Connection errors | The Moodle server can reach the endpoint. The host and port are not blocked in HTTP security settings. |
 | HTTP 404 | The API endpoint usually needs to end in `/v1`. Check any per-action endpoint is a full URL. |
 | HTTP 401 / 403 | The API key, and the Organization ID if used. |
-| Model not found | For custom models, the name must match the service exactly (for Ollama, see `ollama list`). If **Allow plugins to override the model** is on, a plugin may be asking for a model the server does not have. |
+| Model not found | For custom models, the name must match the service exactly (for Ollama, see `ollama list`). If **Allow plugins to override the model** is on and the instance offers no models, a plugin may be asking for a model the server does not have. |
 | Unknown parameter errors | Remove settings or extra parameters the service does not support. |
 | "The API response did not contain any image data." | The image endpoint returned no `b64_json` or `url`. Check the model supports image generation. |
 

@@ -16,6 +16,7 @@
 
 namespace aiprovider_genericopenai;
 
+use aiprovider_genericopenai\aimodel\openai_base;
 use aiprovider_genericopenai\aimodel\openai_image_base;
 use core\http_client;
 use core_ai\ai_image;
@@ -35,6 +36,11 @@ use Psr\Http\Message\ResponseInterface;
 class process_generate_image extends abstract_processor {
     /** @var int The number of images to generate dall-e-3 only supports 1. */
     private int $numberimages = 1;
+
+    #[\Override]
+    protected function get_model_type(): int {
+        return openai_base::MODEL_TYPE_IMAGE;
+    }
 
     #[\Override]
     protected function query_ai_api(): array {

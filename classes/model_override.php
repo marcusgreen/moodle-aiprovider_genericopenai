@@ -79,4 +79,24 @@ final class model_override {
     public static function is_override_allowed(\core_ai\provider $provider): bool {
         return !empty($provider->config['allowmodeloverride']);
     }
+
+    /**
+     * Check whether a provider instance offers a model, so it can be used as an override.
+     *
+     * The models offered are those in the models setting of the instance and those listed by its API server. The server is
+     * asked for its models if they are not known. If the instance offers no models of the type at all, for example because
+     * the server cannot list them, any model is taken as offered, as there is nothing to check it against.
+     *
+     * @param \core_ai\provider $provider The provider instance.
+     * @param string $model The model name.
+     * @param int $type openai_base::MODEL_TYPE_TEXT or openai_base::MODEL_TYPE_IMAGE.
+     * @return bool
+     */
+    public static function is_model_offered(\core_ai\provider $provider, string $model, int $type): bool {
+        if ($provider instanceof provider) {
+            model_registry::fetch_server_models($provider);
+        }
+        $options = model_registry::get_model_options($type, $provider);
+        return $options === [] || array_key_exists($model, $options);
+    }
 }
