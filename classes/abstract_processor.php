@@ -149,9 +149,37 @@ abstract class abstract_processor extends process_base {
         // Double-check the response codes, in case of a non 200 that didn't throw an error.
         $status = $response->getStatusCode();
         if ($status === 200) {
-            return $this->handle_api_success($response);
+            $result = $this->handle_api_success($response);
+            $this->queue_screening($result);
+            return $result;
         } else {
             return $this->handle_api_error($response);
+        }
+    }
+
+    /**
+     * Queue a successful text response for screening by the guard model, if the provider instance screens responses.
+     *
+     * Screening runs later in an ad-hoc task, so the user gets the response without waiting for it. A failure to
+     * queue never affects the response.
+     *
+     * @param array $result The result of the action.
+     */
+    protected function queue_screening(array $result): void {
+        $text = $result['generatedcontent'] ?? '';
+        if (empty($result['success']) || !is_string($text) || trim($text) === '') {
+            return;
+        }
+        if (!$this->provider instanceof provider || !content_screener::is_enabled($this->provider)) {
+            return;
+        }
+        try {
+            task\screen_response::queue($this->provider, $this->action, $result);
+        } catch (\Throwable $e) {
+            debugging(
+                "aiprovider_genericopenai: the response could not be queued for screening: {$e->getMessage()}",
+                DEBUG_DEVELOPER
+            );
         }
     }
 

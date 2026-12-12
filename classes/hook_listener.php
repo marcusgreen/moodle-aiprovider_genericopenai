@@ -100,10 +100,110 @@ class hook_listener {
         $mform->setExpanded('modelsheader', trim($saved) !== '' || trim($submitted) !== '');
         self::add_models_setting($mform);
 
+        self::add_screening_settings($mform, $providerid);
+
         // Core adds the rate limit settings after this hook. Without a header of their own they would be in the
         // collapsed models section.
         $mform->addElement('header', 'ratelimitheader', get_string('ratelimitheader', 'aiprovider_genericopenai'));
         $mform->setExpanded('ratelimitheader');
+    }
+
+    /**
+     * Add the content screening settings to the provider instance form.
+     *
+     * @param \MoodleQuickForm $mform The provider instance form.
+     * @param int $providerid The provider instance id, or 0 for a new instance.
+     */
+    private static function add_screening_settings(\MoodleQuickForm $mform, int $providerid): void {
+        $mform->addElement('header', 'screeningheader', get_string('screeningheader', 'aiprovider_genericopenai'));
+        $saved = !empty(helper::get_provider($providerid)?->config['screeningenabled']);
+        $mform->setExpanded('screeningheader', $saved || optional_param('screeningenabled', 0, PARAM_BOOL));
+
+        $mform->addElement('static', 'screening_desc', '', get_string('screening_desc', 'aiprovider_genericopenai'));
+
+        $mform->addElement('advcheckbox', 'screeningenabled', get_string('screeningenabled', 'aiprovider_genericopenai'));
+        $mform->setDefault('screeningenabled', 0);
+        $mform->addHelpButton('screeningenabled', 'screeningenabled', 'aiprovider_genericopenai');
+
+        $mform->addElement(
+            'text',
+            'screeningendpoint',
+            get_string('screeningendpoint', 'aiprovider_genericopenai'),
+            ['size' => 75]
+        );
+        $mform->setType('screeningendpoint', PARAM_URL);
+        $mform->addHelpButton('screeningendpoint', 'screeningendpoint', 'aiprovider_genericopenai');
+
+        $mform->addElement(
+            'passwordunmask',
+            'screeningapikey',
+            get_string('screeningapikey', 'aiprovider_genericopenai'),
+            ['size' => 75]
+        );
+        $mform->addHelpButton('screeningapikey', 'screeningapikey', 'aiprovider_genericopenai');
+
+        $mform->addElement('text', 'screeningmodel', get_string('screeningmodel', 'aiprovider_genericopenai'), ['size' => 40]);
+        $mform->setType('screeningmodel', PARAM_TEXT);
+        $mform->addHelpButton('screeningmodel', 'screeningmodel', 'aiprovider_genericopenai');
+
+        $mform->addElement(
+            'textarea',
+            'screeningprompt',
+            get_string('screeningprompt', 'aiprovider_genericopenai'),
+            ['rows' => 8, 'cols' => 75]
+        );
+        $mform->setType('screeningprompt', PARAM_RAW);
+        $mform->setDefault('screeningprompt', get_string('screeningprompt_default', 'aiprovider_genericopenai'));
+        $mform->addHelpButton('screeningprompt', 'screeningprompt', 'aiprovider_genericopenai');
+
+        $mform->addElement(
+            'select',
+            'screeningparser',
+            get_string('screeningparser', 'aiprovider_genericopenai'),
+            content_screener::get_parser_options()
+        );
+        $mform->setDefault('screeningparser', content_screener::PARSER_AUTO);
+        $mform->addHelpButton('screeningparser', 'screeningparser', 'aiprovider_genericopenai');
+
+        $mform->addElement('text', 'screeningtimeout', get_string('screeningtimeout', 'aiprovider_genericopenai'), ['size' => 5]);
+        $mform->setType('screeningtimeout', PARAM_INT);
+        $mform->setDefault('screeningtimeout', content_screener::DEFAULT_TIMEOUT);
+        $mform->addHelpButton('screeningtimeout', 'screeningtimeout', 'aiprovider_genericopenai');
+
+        $mform->addElement(
+            'advcheckbox',
+            'screeningstoreexcerpt',
+            get_string('screeningstoreexcerpt', 'aiprovider_genericopenai')
+        );
+        $mform->setDefault('screeningstoreexcerpt', 0);
+        $mform->addHelpButton('screeningstoreexcerpt', 'screeningstoreexcerpt', 'aiprovider_genericopenai');
+
+        $mform->addElement(
+            'text',
+            'screeningretention',
+            get_string('screeningretention', 'aiprovider_genericopenai'),
+            ['size' => 5]
+        );
+        $mform->setType('screeningretention', PARAM_INT);
+        $mform->setDefault('screeningretention', content_screener::DEFAULT_RETENTION);
+        $mform->addHelpButton('screeningretention', 'screeningretention', 'aiprovider_genericopenai');
+
+        foreach (
+            ['screeningendpoint', 'screeningapikey', 'screeningmodel', 'screeningprompt', 'screeningparser',
+                'screeningtimeout', 'screeningstoreexcerpt', 'screeningretention'] as $element
+        ) {
+            $mform->hideIf($element, 'screeningenabled', 'notchecked');
+        }
+
+        if ($providerid > 0) {
+            $url = new \moodle_url('/ai/provider/genericopenai/screeninglog.php', ['providerid' => $providerid]);
+            $mform->addElement(
+                'static',
+                'screeninglog',
+                '',
+                \html_writer::link($url, get_string('screeninglog:view', 'aiprovider_genericopenai'))
+            );
+        }
     }
 
     /**

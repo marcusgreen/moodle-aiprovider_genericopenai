@@ -29,6 +29,14 @@ Both are off by default, must be allowed in the provider instance settings, and 
 they are set on. See [Model override](docs/userdocs.md#model-override) and
 [System instruction override](docs/userdocs.md#system-instruction-override).
 
+## Content screening
+
+Optionally, each text response can be checked by a small guard model, such as `granite3-guardian` or
+`llama-guard3`, for content that should not be present, such as personal information. Screening runs in a
+background task after the user has the response, so it adds no delay, and flagged responses are logged
+for administrators to review. The guard can run on a separate, local endpoint. See
+[Content screening](docs/userdocs.md#content-screening).
+
 ## About
 
 Full user documentation is in [docs/userdocs.md](docs/userdocs.md)

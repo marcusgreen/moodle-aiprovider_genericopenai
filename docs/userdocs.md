@@ -327,6 +327,54 @@ $response = \core\di::get(\core_ai\manager::class)->process_action($action);
 - The override is held against the action object, so it ends when that object is destroyed.
 - All actions, including generate image, use the override.
 
+## Content screening
+
+Content screening checks AI responses for content that should not be present, such as personal
+information or credentials, and keeps a log of the responses it flags. It is off by default and is set
+for each provider instance, under **Content screening** in the instance settings.
+
+How it works:
+
+- After a text response (generate, summarise or explain text) has been returned to the user, it is queued
+  for a background task. Generated images are not screened.
+- The task sends the response to a small guard model, such as `granite3-guardian:2b`,
+  `llama-guard3:1b` or `qwen2.5:0.5b`, on an OpenAI compatible `/chat/completions` endpoint.
+- If the guard flags the response, a row is added to the content screening log.
+
+Screening runs after the user has the response, so it adds no delay, and it never changes or blocks a
+response. It only applies to requests handled by a Generic OpenAI provider instance with screening on.
+Actions sent to other AI providers are not screened. Screening is best-effort: a guard model can miss
+content or flag content wrongly, and text in a response can try to instruct the guard.
+
+### Settings
+
+| Setting | Description |
+|---------|-------------|
+| Screen responses | Turns screening on for the instance. |
+| Guard API endpoint | Optional base URL of the API serving the guard model, for example `http://localhost:11434/v1`. If empty, the instance API endpoint is used. |
+| Guard API key | Optional key for the guard endpoint. If both the guard endpoint and key are empty, the instance key is used. The instance key is never sent to a separate guard endpoint. |
+| Guard model | The guard model name as the server expects it. Screening only runs if this is set. |
+| Guard instruction | The system instruction sent to the guard. The default asks for JSON. Leave empty for guard models with a built-in prompt, such as Llama Guard. |
+| Guard output format | Detect, JSON, Llama Guard (`safe` / `unsafe` and codes such as `S7`) or Yes / No (granite-guardian). |
+| Guard timeout | Seconds to wait for the guard. A request that times out or gets a server error is tried up to three times. |
+| Store excerpts | Keep the first 500 characters of each flagged response, with email addresses and long numbers masked. Other personal information is not masked. Off by default. |
+| Keep log rows for | Days to keep log rows. 0 keeps them until a privacy request deletes them. |
+
+Run the guard on a local server where you can. Sending responses to another external service to check
+them for personal information adds to the problem screening is meant to find.
+
+### The log
+
+Users with the `aiprovider/genericopenai:viewscreeninglog` capability (managers by default) can view the
+log from the **View the content screening log** link in the instance settings. It shows the time, instance,
+action, user, context, model, guard model, categories, guard output and, if stored, the excerpt.
+
+The log cannot be linked to the AI usage report by id. Match rows by user, context, action and time.
+
+### Cron
+
+Screening needs cron. Until the task runs, the response is held encrypted in the task queue.
+
 ## Troubleshooting
 
 Start with **Test connection and get models** (see [Testing the connection](#testing-the-connection)). It reports most of
@@ -347,7 +395,12 @@ recognised. With developer debugging on, the HTTP status and endpoint are also s
 
 ## Privacy
 
-The plugin stores no personal data. The prompt text, model name and, for images, the number of images and
-response format are sent to the configured endpoint. The `user` field holds a SHA-256 hash of the site
-identifier and user ID, not the Moodle user ID itself. What the external service keeps depends on that
-service. Review its data policy before use, particularly for services outside your organisation.
+The prompt text, model name and, for images, the number of images and response format are sent to the
+configured endpoint. The `user` field holds a SHA-256 hash of the site identifier and user ID, not the
+Moodle user ID itself. What the external service keeps depends on that service. Review its data policy
+before use, particularly for services outside your organisation.
+
+If content screening is on, text responses are also sent to the guard endpoint, and are held encrypted in
+the task queue until screened. For flagged responses the plugin stores the user, context, action, models,
+categories, guard output and, if enabled, a masked excerpt. These are included in privacy exports and
+deletions, and are deleted after the retention period.

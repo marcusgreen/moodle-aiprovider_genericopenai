@@ -29,13 +29,15 @@ trait testcase_helper_trait {
      *
      * @param string $actionclass The action class to use.
      * @param array $actionconfig The action configuration to use.
+     * @param array $config Provider instance settings to add to, or replace, the defaults.
      */
     public function create_provider(
         string $actionclass,
         array $actionconfig = [],
+        array $config = [],
     ): \core_ai\provider {
         $manager = \core\di::get(\core_ai\manager::class);
-        $config = [
+        $config += [
             'apiendpoint' => 'https://api.openai.com/v1',
             'apikey' => '123',
             'enableuserratelimit' => true,
