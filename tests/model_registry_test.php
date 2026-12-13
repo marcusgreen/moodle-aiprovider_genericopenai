@@ -113,6 +113,29 @@ final class model_registry_test extends \advanced_testcase {
     }
 
     /**
+     * Test server models of unknown type are offered for images, but are not the default image model.
+     */
+    public function test_server_models_for_images(): void {
+        $this->resetAfterTest();
+        $provider = $this->create_test_provider('');
+
+        model_registry::set_server_models(
+            $provider,
+            ['dall-e-3', 'gpt-4o', 'text-embedding-3-small'],
+            ['text-embedding-3-small' => model_registry::KIND_OTHER],
+        );
+        $this->assertEquals(
+            ['dall-e-3', 'gpt-4o'],
+            array_keys(model_registry::get_model_options(openai_base::MODEL_TYPE_IMAGE, $provider)),
+        );
+        $this->assertNull(model_registry::get_default_model(openai_base::MODEL_TYPE_IMAGE, $provider));
+
+        // A model the server says makes images is the default.
+        model_registry::set_server_models($provider, ['dall-e-3', 'gpt-4o'], ['dall-e-3' => model_registry::KIND_IMAGE]);
+        $this->assertEquals('dall-e-3', model_registry::get_default_model(openai_base::MODEL_TYPE_IMAGE, $provider));
+    }
+
+    /**
      * Test an invalid stored setting is ignored.
      */
     public function test_invalid_setting_ignored(): void {
@@ -289,9 +312,9 @@ final class model_registry_test extends \advanced_testcase {
         $this->assertEquals('qwen2.5', $text['qwen2.5']);
         $this->assertEquals('llama3.1:8b', model_registry::get_default_model(openai_base::MODEL_TYPE_TEXT, $provider));
 
-        // Models of unknown type are not offered for images.
+        // Server models of unknown type are offered for images too, but not models described as text models.
         $this->assertEquals(
-            ['flux-schnell'],
+            ['flux-schnell', 'qwen2.5', 'whisper-1'],
             array_keys(model_registry::get_model_options(openai_base::MODEL_TYPE_IMAGE, $provider)),
         );
 

@@ -4,3 +4,7 @@
     font-style: italic;
     opacity: 1;
 }
+
+.aiprovider_genericopenai-imagetest-preview {
+    max-width: 256px;
+}

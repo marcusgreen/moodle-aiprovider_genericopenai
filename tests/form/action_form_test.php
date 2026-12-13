@@ -207,12 +207,13 @@ final class action_form_test extends \advanced_testcase {
         ];
         $url = (new \moodle_url('/ai/configure.php', ['id' => $provider->id]))->out();
 
-        // The server lists a text model, but cannot say it makes images.
+        // The server does not say whether its model makes images, so it is offered for images too.
         $image = (new action_generate_image_form(customdata: $customdata + [
             'actionname' => 'generate_image',
             'action' => \core_ai\aiactions\generate_image::class,
         ]))->render();
-        $this->assertStringContainsString(get_string('nomodels:image', 'aiprovider_genericopenai', $url), $image);
+        $this->assertStringNotContainsString(get_string('nomodels:image', 'aiprovider_genericopenai', $url), $image);
+        $this->assertStringContainsString('value="llama3.1:8b"', $image);
 
         $text = (new action_generate_text_form(customdata: $customdata + [
             'actionname' => 'generate_text',
@@ -223,13 +224,86 @@ final class action_form_test extends \advanced_testcase {
         $this->assertStringNotContainsString('aiprovider_genericopenai-testconnection', $text);
         $this->assertStringNotContainsString('aiprovider_genericopenai-testconnection', $image);
 
-        // A failed request leaves no models for text either.
+        // A failed request leaves no models for text or images.
         \aiprovider_genericopenai\model_registry::set_server_models($provider, []);
         $text = (new action_generate_text_form(customdata: $customdata + [
             'actionname' => 'generate_text',
             'action' => generate_text::class,
         ]))->render();
         $this->assertStringContainsString(get_string('nomodels:text', 'aiprovider_genericopenai', $url), $text);
+        $image = (new action_generate_image_form(customdata: $customdata + [
+            'actionname' => 'generate_image',
+            'action' => \core_ai\aiactions\generate_image::class,
+        ]))->render();
+        $this->assertStringContainsString(get_string('nomodels:image', 'aiprovider_genericopenai', $url), $image);
+    }
+
+    /**
+     * Test the image endpoint starts as the provider API endpoint, and is only saved if it is different.
+     */
+    public function test_image_endpoint_default(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $provider = $this->create_listed_provider([]);
+        $customdata = [
+            'actionconfig' => ['settings' => []],
+            'providerid' => $provider->id,
+            'providername' => 'aiprovider_genericopenai',
+            'actionname' => 'generate_image',
+            'action' => \core_ai\aiactions\generate_image::class,
+        ];
+
+        $html = (new action_generate_image_form(customdata: $customdata))->render();
+        $this->assertStringContainsString('value="https://api.groq.com/openai/v1"', $html);
+
+        $submit = function (string $endpoint) use ($customdata, $provider): ?\stdClass {
+            action_generate_image_form::mock_submit([
+                'modeltemplate' => 'custom',
+                'custommodel' => 'image-model',
+                'endpoint' => $endpoint,
+                'action' => \core_ai\aiactions\generate_image::class,
+                'provider' => 'aiprovider_genericopenai',
+                'providerid' => $provider->id,
+            ]);
+            return (new action_generate_image_form(customdata: $customdata))->get_data();
+        };
+
+        // The provider API endpoint, with or without /models, is not saved.
+        $this->assertObjectNotHasProperty('endpoint', $submit('https://api.groq.com/openai/v1/'));
+        $this->assertObjectNotHasProperty('endpoint', $submit('https://api.groq.com/openai/v1/models'));
+        // Another endpoint is.
+        $this->assertSame('https://api.together.ai/v1', $submit('https://api.together.ai/v1')->endpoint);
+
+        // A saved endpoint is shown.
+        $customdata['actionconfig'] = ['settings' => ['endpoint' => 'https://api.together.ai/v1']];
+        $html = (new action_generate_image_form(customdata: $customdata))->render();
+        $this->assertStringContainsString('value="https://api.together.ai/v1"', $html);
+    }
+
+    /**
+     * Test a long AI model list can be searched, and a short one is a plain dropdown.
+     */
+    public function test_searchable_model_list(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $customdata = [
+            'actionconfig' => ['settings' => []],
+            'providername' => 'aiprovider_genericopenai',
+            'actionname' => 'generate_image',
+            'action' => \core_ai\aiactions\generate_image::class,
+        ];
+
+        // Custom and ten listed models.
+        $models = array_map(fn(int $i): string => "model-{$i}", range(1, action_form::AUTOCOMPLETE_MIN_MODELS));
+        $provider = $this->create_listed_provider($models);
+        $html = (new action_generate_image_form(customdata: $customdata + ['providerid' => $provider->id]))->render();
+        $this->assertStringContainsString('data-fieldtype="autocomplete"', $html);
+        $this->assertStringContainsString('data-modelchooser-field="selector"', $html);
+
+        $provider = $this->create_listed_provider(array_slice($models, 1));
+        $html = (new action_generate_image_form(customdata: $customdata + ['providerid' => $provider->id]))->render();
+        $this->assertStringNotContainsString('data-fieldtype="autocomplete"', $html);
+        $this->assertStringContainsString('data-fieldtype="select"', $html);
     }
 
     /**

@@ -1,0 +1,37 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template aiprovider_genericopenai/image_test
+
+    Button to generate a test image with the saved generate image settings, and the region for the result.
+
+    Context variables required for this template:
+    * providerid - The provider instance id.
+
+    Example context (json):
+    {
+        "providerid": 1
+    }
+}}
+<div class="aiprovider_genericopenai-imagetest mb-3" data-region="aiprovider_genericopenai-imagetest">
+    <button type="button" class="btn btn-secondary" data-action="aiprovider_genericopenai-testimage"
+            data-providerid="{{providerid}}">
+        {{#str}} imagetest, aiprovider_genericopenai {{/str}}
+    </button>
+    <div class="form-text text-muted">{{#str}} imagetest_desc, aiprovider_genericopenai {{/str}}</div>
+    <div class="mt-2" data-region="aiprovider_genericopenai-imagetest-result" aria-live="polite"></div>
+</div>

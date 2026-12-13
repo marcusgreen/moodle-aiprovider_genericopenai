@@ -34,6 +34,9 @@ use Psr\Http\Message\UriInterface;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class abstract_processor extends process_base {
+    /** @var string The error the API server gave for the last request, see {@see get_last_error_detail()}. */
+    protected string $lasterrordetail = '';
+
     /**
      * Get the endpoint URI.
      *
@@ -44,6 +47,9 @@ abstract class abstract_processor extends process_base {
         $endpoint = trim($this->provider->actionconfig[$this->action::class]['settings']['endpoint'] ?? '');
         if ($endpoint === '') {
             $endpoint = $this->provider->get_api_endpoint() . $this->get_endpoint_path();
+        } else if (($base = helper::get_base_endpoint($endpoint)) !== null) {
+            // A base URL, such as https://api.together.ai/v1, has the action path appended.
+            $endpoint = $base . $this->get_endpoint_path();
         }
         return new Uri($endpoint);
     }
@@ -170,8 +176,21 @@ abstract class abstract_processor extends process_base {
 
         // The endpoint is only shown to developers, as it may reveal internal hosts.
         debugging("aiprovider_genericopenai: HTTP {$status} from {$this->get_endpoint()}: {$errormessage}", DEBUG_DEVELOPER);
+        $this->lasterrordetail = "HTTP {$status}: {$errormessage}";
 
         return factory::create($status, $errormessage)->get_error_details();
+    }
+
+    /**
+     * Get the error the API server gave for the last request, for admin tools such as the test image button.
+     *
+     * Core may replace the message in the error response with a general one, unless debugging is on, so that users of
+     * placements do not see server details. Admin tools show this instead.
+     *
+     * @return string The HTTP status and error message, or an empty string if the server gave no error.
+     */
+    public function get_last_error_detail(): string {
+        return $this->lasterrordetail;
     }
 
     /**

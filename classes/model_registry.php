@@ -121,17 +121,23 @@ final class model_registry {
     /**
      * Get the name of the default model of a type.
      *
-     * This is the model in the models setting marked as default, or else the first model offered for the type.
+     * This is the model in the models setting marked as default, or else the first model offered for the type. For
+     * images, a server model is only the default if the server says it makes images, as the image options include
+     * every model the server lists.
      *
      * @param int $type openai_base::MODEL_TYPE_TEXT or openai_base::MODEL_TYPE_IMAGE.
      * @param \core_ai\provider|null $provider The provider instance, or null for none.
      * @return string|null The model name, or null if no model of the type is offered.
      */
     public static function get_default_model(int $type, ?\core_ai\provider $provider = null): ?string {
-        foreach (self::get_models_of_type($type, $provider) as $name => $model) {
+        $models = self::get_models_of_type($type, $provider);
+        foreach ($models as $name => $model) {
             if ($model->is_default()) {
                 return $name;
             }
+        }
+        if ($type === openai_base::MODEL_TYPE_IMAGE) {
+            return array_key_first($models) ?? self::get_server_models($provider, self::KIND_IMAGE)[0] ?? null;
         }
         return array_key_first(self::get_model_options($type, $provider));
     }
@@ -139,9 +145,11 @@ final class model_registry {
     /**
      * Get the options for an AI model dropdown.
      *
-     * These are the models of the type in the models setting, then the models of the type last listed by the API server
+     * These are the models of the type in the models setting, then the models last listed by the API server
      * (see {@see set_server_models()}) that are not in the setting. Most servers do not say what a model is for, so a
      * server model is offered as a text model unless the server says it makes images, or is for something else.
+     * As few servers say which models make images, the image options include every model the server lists, with the
+     * ones it says make images first, except those it says are for something else, such as embeddings.
      *
      * @param int $type openai_base::MODEL_TYPE_TEXT or openai_base::MODEL_TYPE_IMAGE.
      * @param \core_ai\provider|null $provider The provider instance, or null for none.
@@ -152,9 +160,16 @@ final class model_registry {
             fn(configured_model $model): string => $model->get_model_display_name(),
             self::get_models_of_type($type, $provider),
         );
-        $kind = $type === openai_base::MODEL_TYPE_IMAGE ? self::KIND_IMAGE : self::KIND_TEXT;
+        if ($type === openai_base::MODEL_TYPE_IMAGE) {
+            $servermodels = array_merge(
+                self::get_server_models($provider, self::KIND_IMAGE),
+                self::get_server_models($provider, self::KIND_TEXT),
+            );
+        } else {
+            $servermodels = self::get_server_models($provider, self::KIND_TEXT);
+        }
         $known = self::get_models($provider);
-        foreach (self::get_server_models($provider, $kind) as $name) {
+        foreach ($servermodels as $name) {
             if (!isset($known[$name])) {
                 $options[$name] = $name;
             }

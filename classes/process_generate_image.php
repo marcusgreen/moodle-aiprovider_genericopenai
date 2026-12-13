@@ -58,6 +58,19 @@ class process_generate_image extends abstract_processor {
         return $response;
     }
 
+    /**
+     * Generate an image without storing it, for testing the action settings.
+     *
+     * The image is not watermarked or saved as a draft file, and the request is not counted by the rate limits or
+     * recorded in the AI usage log, as it does not go through the AI manager.
+     *
+     * @return array The result of the request: on success b64json or sourceurl, output_format, revisedprompt and model;
+     *      on failure errorcode, error and errormessage.
+     */
+    public function generate_test_image(): array {
+        return parent::query_ai_api();
+    }
+
     #[\Override]
     protected function get_endpoint_path(): string {
         return '/images/generations';

@@ -48,6 +48,10 @@ export const init = () => {
         }
 
         modelSelector.addEventListener('change', e => {
+            // A searchable list can be cleared, leaving no model chosen until one is picked.
+            if (e.target.selectedIndex < 0) {
+                return;
+            }
             modelSelector.options[e.target.selectedIndex].selected = true;
             const form = e.target.closest('form');
             const updateButton = form.querySelector(Selectors.fields.updateButton);

@@ -117,6 +117,43 @@ final class connection_tester_test extends \advanced_testcase {
     }
 
     /**
+     * Test a models list returned on its own, without the data wrapper, as Together AI does.
+     */
+    public function test_bare_models_list(): void {
+        ['mock' => $mock] = $this->get_mocked_http_client();
+        $mock->append(new Response(200, [], json_encode([
+            ['id' => 'meta-llama/Llama-3.3-70B-Instruct-Turbo', 'object' => 'model', 'type' => 'chat'],
+            ['id' => 'black-forest-labs/FLUX.1-schnell', 'object' => 'model', 'type' => 'image'],
+        ])));
+        $provider = $this->create_test_provider();
+
+        $result = (new connection_tester($provider))->test();
+
+        $this->assertTrue($result['success']);
+        $this->assertEquals(
+            ['black-forest-labs/FLUX.1-schnell', 'meta-llama/Llama-3.3-70B-Instruct-Turbo'],
+            $result['models'],
+        );
+        $this->assertEquals(
+            ['black-forest-labs/FLUX.1-schnell'],
+            model_registry::get_server_models($provider, model_registry::KIND_IMAGE),
+        );
+    }
+
+    /**
+     * Test a JSON list that is not a list of models is not taken as one.
+     */
+    public function test_bare_list_not_models(): void {
+        ['mock' => $mock] = $this->get_mocked_http_client();
+        $mock->append(new Response(200, [], '["not", "models"]'));
+
+        $result = (new connection_tester($this->create_test_provider()))->test();
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('not with a list of models', $result['message']);
+    }
+
+    /**
      * Test the kind of model is taken from the fields some servers add, and the dropdowns use it.
      */
     public function test_model_kinds(): void {
@@ -150,7 +187,8 @@ final class connection_tester_test extends \advanced_testcase {
         $this->assertEquals(['llama3.1:8b', 'mixtral', 'text-and-image'], array_keys(
             model_registry::get_model_options(\aiprovider_genericopenai\aimodel\openai_base::MODEL_TYPE_TEXT, $provider),
         ));
-        $this->assertEquals(['flux-schnell', 'image-only'], array_keys(
+        // Image models come first, then models of unknown type. Models for something else are left out.
+        $this->assertEquals(['flux-schnell', 'image-only', 'llama3.1:8b', 'mixtral', 'text-and-image'], array_keys(
             model_registry::get_model_options(\aiprovider_genericopenai\aimodel\openai_base::MODEL_TYPE_IMAGE, $provider),
         ));
     }

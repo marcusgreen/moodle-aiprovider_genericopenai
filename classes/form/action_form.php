@@ -30,6 +30,9 @@ use core_ai\form\action_settings_form;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class action_form extends action_settings_form {
+    /** @var int The AI model list is searchable when it has more options than this. */
+    public const AUTOCOMPLETE_MIN_MODELS = 10;
+
     /**
      * @var array Action configuration.
      */
@@ -191,14 +194,31 @@ class action_form extends action_settings_form {
             $this->storedmodelsettings = [$modeltemplate => $this->storedmodelsettings[$modeltemplate]];
         }
 
-        // Model chooser.
-        $mform->addElement(
-            'select',
-            'modeltemplate',
-            get_string("action:{$this->actionname}:model", 'aiprovider_genericopenai'),
-            $this->get_model_list($modeltype),
-            ['data-modelchooser-field' => 'selector', 'data-storedmodelsettings' => json_encode($this->storedmodelsettings)],
-        );
+        // Model chooser. Servers such as Together AI and OpenRouter list hundreds of models, so a long list can be searched.
+        $attributes = [
+            'data-modelchooser-field' => 'selector',
+            'data-storedmodelsettings' => json_encode($this->storedmodelsettings),
+        ];
+        if (count($modellist) > self::AUTOCOMPLETE_MIN_MODELS) {
+            $mform->addElement(
+                'autocomplete',
+                'modeltemplate',
+                get_string("action:{$this->actionname}:model", 'aiprovider_genericopenai'),
+                $modellist,
+                $attributes + [
+                    'noselectionstring' => get_string('choosemodel', 'aiprovider_genericopenai'),
+                    'placeholder' => get_string('searchmodels', 'aiprovider_genericopenai'),
+                ],
+            );
+        } else {
+            $mform->addElement(
+                'select',
+                'modeltemplate',
+                get_string("action:{$this->actionname}:model", 'aiprovider_genericopenai'),
+                $modellist,
+                $attributes,
+            );
+        }
         $mform->setType('modeltemplate', PARAM_TEXT);
         $mform->addRule('modeltemplate', null, 'required', null, 'client');
         $mform->setDefault('modeltemplate', $defaultmodel);

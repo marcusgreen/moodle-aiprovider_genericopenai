@@ -165,6 +165,7 @@ final class connection_tester {
      * Get the model names, and the kinds of model the server reports, from a models response body.
      *
      * The OpenAI format is {"data": [{"id": "gpt-4o", ...}, ...]}. Ollama, vLLM, LM Studio and LiteLLM use the same format.
+     * Together AI returns the list on its own: [{"id": "...", ...}, ...].
      *
      * @param string $body The response body.
      * @return array{models: string[], kinds: string[]}|null The sorted model names, and the kind of each model the server
@@ -172,12 +173,16 @@ final class connection_tester {
      */
     private static function parse_models(string $body): ?array {
         $bodyobj = json_decode($body);
-        if (!is_object($bodyobj) || !isset($bodyobj->data) || !is_array($bodyobj->data)) {
+        if (is_array($bodyobj)) {
+            $list = $bodyobj;
+        } else if (is_object($bodyobj) && isset($bodyobj->data) && is_array($bodyobj->data)) {
+            $list = $bodyobj->data;
+        } else {
             return null;
         }
         $models = [];
         $kinds = [];
-        foreach ($bodyobj->data as $model) {
+        foreach ($list as $model) {
             if (is_object($model) && isset($model->id) && is_string($model->id)) {
                 $models[] = $model->id;
                 $kind = self::get_model_kind($model);
@@ -185,6 +190,10 @@ final class connection_tester {
                     $kinds[$model->id] = $kind;
                 }
             }
+        }
+        // A bare list with nothing that looks like a model is some other response.
+        if (is_array($bodyobj) && $list && !$models) {
+            return null;
         }
         $models = array_values(array_unique($models));
         sort($models, SORT_NATURAL | SORT_FLAG_CASE);

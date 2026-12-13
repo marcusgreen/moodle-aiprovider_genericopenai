@@ -32,4 +32,11 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'moodle/site:config',
     ],
+    'aiprovider_genericopenai_test_image' => [
+        'classname' => \aiprovider_genericopenai\external\test_image::class,
+        'description' => 'Test the generate image action settings of a provider instance by generating one image.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'moodle/site:config',
+    ],
 ];

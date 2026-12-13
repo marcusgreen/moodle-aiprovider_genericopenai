@@ -53,6 +53,23 @@ class helper {
     }
 
     /**
+     * Get the base of an API URL, if it is one, so that an action path can be appended to it.
+     *
+     * A base URL ends in a version, such as https://api.together.ai/v1, or in /models, as the URL of the models list
+     * is easily copied in its place. A URL with a query, or with any other path, is taken as a full action URL.
+     *
+     * @param string $url The URL.
+     * @return string|null The base URL without a trailing slash, or null if the URL is a full action URL.
+     */
+    public static function get_base_endpoint(string $url): ?string {
+        $url = preg_replace('~/models$~i', '', rtrim(trim($url), '/'));
+        if (str_contains($url, '?') || !preg_match('~^https?://[^/]+(/.*)?/v\d+[a-z0-9]*$~i', $url)) {
+            return null;
+        }
+        return $url;
+    }
+
+    /**
      * Extract a readable error message from an error response body.
      *
      * OpenAI compatible servers do not agree on an error format, so the common shapes are checked:
